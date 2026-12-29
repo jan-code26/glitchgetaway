@@ -8,9 +8,8 @@ const demoPuzzle = {
     description: "Welcome to your first glitch! You need to fix broken HTML."
 };
 
-// Theme configuration
-const LIGHT_THEME_START_HOUR = 7;
-const LIGHT_THEME_END_HOUR = 19;
+// Where a visitor's own theme choice is saved. The default is the green terminal look.
+const THEME_STORAGE_KEY = 'glitchgetaway-theme-choice';
 
 // Confetti configuration
 const CONFETTI_PARTICLE_COUNT = 50;
@@ -44,16 +43,7 @@ function handleMissingGif() {
 
 // Theme Management
 function initializeTheme() {
-    const body = document.querySelector('body');
-    let theme = localStorage.getItem('glitchgetaway-theme');
-    
-    if (!theme) {
-        const currentHour = new Date().getHours();
-        theme = (currentHour >= LIGHT_THEME_START_HOUR && currentHour <= LIGHT_THEME_END_HOUR) ? 'light' : 'dark';
-        localStorage.setItem('glitchgetaway-theme', theme);
-    }
-    
-    applyTheme(theme);
+    applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'dark');
 }
 
 function applyTheme(theme) {
@@ -77,7 +67,7 @@ function initializeThemeSwitcher() {
         const isLight = body.classList.contains('light-theme');
         const newTheme = isLight ? 'dark' : 'light';
         
-        localStorage.setItem('glitchgetaway-theme', newTheme);
+        localStorage.setItem(THEME_STORAGE_KEY, newTheme);
         applyTheme(newTheme);
     });
 }

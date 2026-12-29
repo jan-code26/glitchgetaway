@@ -370,19 +370,21 @@ body.light-theme .error {
         font-size: 1.2rem;
     }
 
-    .demo-badge {
+    /* Scroll away with the page, so they don't cover the text on small screens */
+    .demo-badge,
+    .theme-button {
+        position: absolute;
         top: 10px;
-        left: 10px;
         font-size: 12px;
         padding: 6px 12px;
     }
 
+    .demo-badge {
+        left: 10px;
+    }
+
     .theme-button {
-        top: 10px;
         right: 10px;
-        width: 40px;
-        height: 40px;
-        font-size: 20px;
     }
 
     .hero-section {
