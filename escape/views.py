@@ -67,6 +67,14 @@ def _start_game(request):
     return first_room
 
 
+def _finished_game(request):
+    """The game this player finished last, or None if they're still playing."""
+    return GameSession.objects.filter(
+        id=request.session.get('game_session_id'),
+        completed=True,
+    ).first()
+
+
 def _no_rooms_response():
     return HttpResponse("No rooms available. Please contact administrator.", status=500)
 
@@ -85,6 +93,8 @@ def health_check(request):
 def room_view(request):
     room = Room.objects.filter(id=request.session.get('current_room_id')).first()
     if not room:
+        if request.method == 'POST' and _finished_game(request):
+            return redirect('success')  # Enter was pressed twice on the last answer
         # No game yet, a deleted room, or a visitor without cookies, such as a link preview.
         # Start the game here: a redirect to home would send visitors without cookies in circles.
         room = _start_game(request)
@@ -146,6 +156,8 @@ def room_view(request):
                 game_session.completed = True
                 game_session.finished_at = timezone.now()
                 game_session.save(update_fields=['completed', 'finished_at'])
+            # The next visit to the game starts a new run. The player stays logged in.
+            request.session.pop('current_room_id', None)
             return redirect('success')
         else:
             attempts[str(room_id)] = room_attempts + 1
@@ -160,15 +172,11 @@ def room_view(request):
 
 def success_view(request):
     """Show the result of a finished game. Anyone who hasn't finished goes back to the game."""
-    game_session = GameSession.objects.filter(
-        id=request.session.get('game_session_id'),
-        completed=True,
-    ).first()
+    game_session = _finished_game(request)
     if not game_session:
         return redirect('home')
     elapsed = game_session.finished_at - game_session.started_at
     rank = _leaderboard_qs().filter(elapsed__lt=elapsed).count() + 1
-    request.session.flush()
     return render(request, 'escape/success.html', {'game_session': game_session, 'rank': rank})
 
 
