@@ -3,8 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jahnavi Patel — Software Developer</title>
-  <meta name="description" content="Full-stack software developer. Django, React, Spring Boot, Angular. Based in Boston, MA." />
+  <title>Jahnavi Patel — Software and Data Engineer</title>
+  <meta name="description" content="Software and data engineer in Boston, MA. Python, Django, Java, React, MySQL and Apache NiFi." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Jahnavi Patel — Software and Data Engineer" />
+  <meta property="og:description" content="Software and data engineer in Boston, MA. Python, Django, Java, React, MySQL and Apache NiFi." />
+  <meta property="og:url" content="https://jan-code26.github.io/glitchgetaway/portfolio/" />
+  <meta property="og:image" content="https://jan-code26.github.io/glitchgetaway/escape/static/images/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jahnavi Patel, Software and Data Engineer" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
@@ -168,7 +177,7 @@
     .case-text strong { color: var(--text); font-weight: 400; }
     .anchor-bottom { padding: 1.1rem 2.5rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 
-    .project-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+    .project-cards { display: grid; grid-template-columns: 1fr; gap: 1.2rem; }
     .project-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1.8rem; display: flex; flex-direction: column; gap: 0.9rem; transition: border-color 0.2s, transform 0.15s; position: relative; overflow: hidden; }
     .project-card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0; transition: opacity 0.25s; }
     .project-card:hover { border-color: rgba(126,232,162,0.2); transform: translateY(-2px); }
@@ -362,10 +371,10 @@
           <div class="exp-role">Software Developer Co-op — Full Stack</div>
           <ul class="exp-bullets">
             <li>Built full-stack <strong>sensor data platform</strong> serving multiple stakeholder teams — Python/Django REST backend, React/JavaScript frontend with data visualization and geospatial mapping components</li>
-            <li>Designed and implemented <strong>15+ REST API endpoints</strong> for authentication, data ingestion, and real-time processing with consistent error handling and API versioning</li>
+            <li>Expanded Django REST Framework APIs from <strong>15+ to 30 MySQL-backed endpoints</strong> with authentication and tenant-level access controls, so each tenant sees only its own data</li>
             <li>Developed React component architecture with state management supporting <strong>high-volume real-time data streams</strong> without performance degradation</li>
             <li>Maintained test coverage with <strong>pytest (backend) and Jest (frontend)</strong>; validated API contracts via Postman integration testing before every major release</li>
-            <li>Designed PostgreSQL-compatible schema with <strong>optimized indexes</strong>, reducing reporting query response time by 30%</li>
+            <li>Built React dashboards with <strong>D3.js, Chart.js, and Recharts</strong> (time-series, Sankey, geospatial maps, heatmaps) so users can investigate traffic-flow patterns and vehicle movements visually instead of reading raw telemetry</li>
             <li>Shipped services via <strong>Docker containers and CI/CD pipelines</strong>, enabling same-day deploys without downtime</li>
           </ul>
           <div class="tech-row">
@@ -389,7 +398,7 @@
             <li>Built Spring Boot REST APIs for <strong>payroll, PTO tracking, and employee onboarding</strong> with input validation, error handling, and versioning following production standards</li>
             <li>Maintained <strong>&gt;90% test coverage</strong> with JUnit and Mockito; wrote unit and integration test suites and established automated CI/CD test gates</li>
             <li>Architected independently deployable <strong>microservices</strong> (payroll, PTO, onboarding) with separate databases and inter-service REST communication</li>
-            <li>Designed <strong>multi-tenant MySQL schemas</strong> with role-based access control and data isolation — zero cross-tenant data leakage incidents</li>
+            <li>Fixed <strong>role-based authorization in Spring Security</strong> so one tenant could not access another tenant's data, and improved MySQL response times by 25% through indexes, query, and schema work</li>
             <li>Shipped features on two-week Agile cycles with daily standups, sprint planning, and code reviews</li>
           </ul>
           <div class="tech-row">
@@ -478,22 +487,12 @@
 
     <div class="project-cards">
       <div class="project-card fade">
-        <div class="card-kicker">iOS · Swift · Cloud-native</div>
-        <div class="card-name">Projectflow</div>
-        <p class="card-desc">Team collaboration iOS app built with SwiftUI and Firebase. Real-time data sync, Firebase Authentication, MVVM architecture. An exercise in mobile-first thinking outside my usual web stack.</p>
-        <div class="card-impact">Built to solve a real problem: chaotic group project coordination in grad school.</div>
-        <div class="tech-row">
-          <span class="tag">Swift</span><span class="tag">SwiftUI</span><span class="tag">Firebase</span><span class="tag">MVVM</span>
-        </div>
-      </div>
-
-      <div class="project-card fade" style="transition-delay:.07s">
         <div class="card-kicker">Cloud · DevOps · IaC</div>
         <div class="card-name">Cloud Infra & CI/CD</div>
-        <p class="card-desc">Infrastructure-as-code across AWS and GCP using Terraform. GitHub Actions pipelines with CloudWatch monitoring and automated deployment triggers. Built to understand the deployment side of the stack.</p>
-        <div class="card-impact">Automated cloud resource provisioning from zero-config state across two providers.</div>
+        <p class="card-desc">Terraform infrastructure for a Django application on AWS, across 3 Availability Zones, with Packer images, CloudWatch monitoring, and GitHub Actions CI/CD. Built to understand the deployment side of the stack.</p>
+        <div class="card-impact">Reproducible provisioning and automated deployments.</div>
         <div class="tech-row">
-          <span class="tag">Terraform</span><span class="tag">AWS</span><span class="tag">GCP</span><span class="tag">Docker</span><span class="tag">GitHub Actions</span>
+          <span class="tag">Terraform</span><span class="tag">AWS</span><span class="tag">Packer</span><span class="tag">Docker</span><span class="tag">GitHub Actions</span>
         </div>
         <div class="project-links" style="margin-top:0.2rem;">
           <a href="https://github.com/JahnaviPatelOrg/tf-aws-infra" target="_blank" class="plink">↗ GitHub</a>
@@ -508,7 +507,7 @@
   <div class="wrap">
     <div class="sec-label fade">// skills</div>
     <h2 class="fade">What I work with.</h2>
-    <p class="sec-sub fade">Tools I've used in production, not just tutorials.</p>
+    <p class="sec-sub fade">Tools I use at work and in my own projects.</p>
     <div class="skills-wrap">
       <div class="skill-group fade">
         <div class="sg-name">Languages</div>
@@ -529,6 +528,13 @@
         <div class="sg-items">
           <span class="sg-item">Django REST</span><span class="sg-item">Spring Boot</span>
           <span class="sg-item">FastAPI</span><span class="sg-item">RESTful APIs</span><span class="sg-item">Microservices</span>
+        </div>
+      </div>
+      <div class="skill-group fade" style="transition-delay:.04s">
+        <div class="sg-name">Data Pipelines</div>
+        <div class="sg-items">
+          <span class="sg-item">Apache NiFi</span><span class="sg-item">MiNiFi</span>
+          <span class="sg-item">SFTP</span><span class="sg-item">NVIDIA Jetson</span>
         </div>
       </div>
       <div class="skill-group fade" style="transition-delay:.04s">
@@ -558,6 +564,7 @@
         <div class="sg-items">
           <span class="sg-item">LangGraph</span><span class="sg-item">LangChain</span>
           <span class="sg-item">DoWhy</span><span class="sg-item">scikit-learn</span><span class="sg-item">Groq</span>
+          <span class="sg-item">Azure AI (certified)</span>
         </div>
       </div>
     </div>
