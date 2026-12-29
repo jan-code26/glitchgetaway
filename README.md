@@ -1,8 +1,8 @@
 # GlitchGetaway
 
 [![CI](https://github.com/jan-code26/glitchgetaway/actions/workflows/ci.yml/badge.svg)](https://github.com/jan-code26/glitchgetaway/actions/workflows/ci.yml)
-[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=github)](https://jan-code26.github.io/glitchgetaway/)
-[![GitHub Pages](https://img.shields.io/badge/GitHub-Pages-blue?style=for-the-badge&logo=github)](https://jan-code26.github.io/glitchgetaway/)
+[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=github)](https://glitchgetaway.onrender.com/play/)
+[![GitHub Pages](https://img.shields.io/badge/GitHub-Pages-blue?style=for-the-badge&logo=github)](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)
 [![Python](https://img.shields.io/badge/python-3.8+-blue?style=for-the-badge&logo=python)](https://www.python.org)
 [![Django](https://img.shields.io/badge/django-5.2-green?style=for-the-badge&logo=django)](https://www.djangoproject.com)
 
@@ -10,9 +10,9 @@ An educational puzzle escape room where users solve coding and logic puzzles to 
 
 ## Try the Interactive Demo
 
-**[Play Demo Now - No Installation Required](https://jan-code26.github.io/glitchgetaway/)**
+**[Play the full game](https://glitchgetaway.onrender.com/play/)** or **[try a sample puzzle](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)**. No installation required.
 
-Experience GlitchGetaway instantly in your browser. Solve a sample puzzle and see how the game works.
+The full game can take a moment to load if nobody has played recently.
 
 ## Repository Layout
 
@@ -93,7 +93,7 @@ portfolio/              ← GitHub Pages demo & portfolio site (not part of the 
 | `SECRET_KEY` | insecure dev key | Django secret key — **always set in production** |
 | `DEBUG` | `True` | Set to `False` in production |
 | `ALLOWED_HOSTS` | `*` | Comma-separated list of allowed hostnames |
-| `ADMIN_PASSWORD` | `admin123` | Game admin terminal password — **always change in production** |
+| `ADMIN_PASSWORD` | — | Game admin terminal password. Admin login is off until you set it. Use lowercase letters and numbers only, because the game lowercases what you type |
 | `AI_PROVIDER` | auto-detect | AI provider for puzzle generation: `anthropic`, `openai`, or `gemini` |
 | `ANTHROPIC_API_KEY` | — | API key for Anthropic Claude (optional, for AI puzzle generation) |
 | `OPENAI_API_KEY` | — | API key for OpenAI GPT (optional, for AI puzzle generation) |
@@ -132,9 +132,9 @@ gunicorn glitchgetaway.wsgi
 
 ## Admin Features
 
-Access the admin terminal with:
+Set `ADMIN_PASSWORD`, then access the admin terminal with:
 ```
-sudo login admin123
+sudo login <ADMIN_PASSWORD>
 ```
 
 Available admin commands:

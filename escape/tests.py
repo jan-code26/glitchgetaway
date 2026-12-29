@@ -1,10 +1,13 @@
-from django.test import TestCase
+from django.conf import settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.core.management import call_command
 
+import os
 from io import StringIO
+from unittest import skipIf
 from unittest.mock import patch
 
 from .models import GameSession, GeneratedPuzzle, Room
@@ -491,3 +494,56 @@ class GeneratePuzzlesCommandTests(TestCase):
         mock_generate.assert_called_once()
         self.assertFalse(mock_generate.call_args.kwargs['auto_approve'])
 
+
+class AdminPasswordTests(TestCase):
+    """Admin login must be off until ADMIN_PASSWORD is set, then accept only that value."""
+
+    def setUp(self):
+        self.room = Room.objects.create(
+            order=1,
+            title="Test Room",
+            description="A test room",
+            puzzle_question="What is 1+1?",
+            puzzle_answer="2",
+        )
+
+    def _start_game(self):
+        session = self.client.session
+        session["current_room_id"] = self.room.id
+        session.save()
+
+    @skipIf(os.environ.get("ADMIN_PASSWORD"), "ADMIN_PASSWORD is set in this environment")
+    def test_there_is_no_built_in_password(self):
+        self.assertEqual(settings.ADMIN_PASSWORD, "")
+
+    @override_settings(ADMIN_PASSWORD="")
+    def test_login_page_refuses_everything_when_no_password_is_set(self):
+        for code in ("", "admin123"):
+            self.client.post(reverse("admin_terminal"), {"admin_code": code})
+            self.assertFalse(self.client.session.get("is_admin"), code)
+
+    @override_settings(ADMIN_PASSWORD="")
+    def test_game_prompt_refuses_everything_when_no_password_is_set(self):
+        self._start_game()
+        for answer in ("sudo login", "sudo login admin123"):
+            response = self.client.post(reverse("room"), {"answer": answer})
+            self.assertContains(response, "ACCESS DENIED")
+            self.assertFalse(self.client.session.get("is_admin"), answer)
+
+    @override_settings(ADMIN_PASSWORD="escape42")
+    def test_configured_password_works_on_login_page(self):
+        response = self.client.post(reverse("admin_terminal"), {"admin_code": "escape42"})
+        self.assertRedirects(response, reverse("admin_terminal"))
+        self.assertTrue(self.client.session.get("is_admin"))
+
+    @override_settings(ADMIN_PASSWORD="escape42")
+    def test_configured_password_works_in_game_prompt(self):
+        self._start_game()
+        response = self.client.post(reverse("room"), {"answer": "sudo login escape42"})
+        self.assertRedirects(response, reverse("admin_terminal"))
+        self.assertTrue(self.client.session.get("is_admin"))
+
+    @override_settings(ADMIN_PASSWORD="escape42")
+    def test_wrong_password_is_refused(self):
+        self.client.post(reverse("admin_terminal"), {"admin_code": "admin123"})
+        self.assertFalse(self.client.session.get("is_admin"))

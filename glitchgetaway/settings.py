@@ -39,8 +39,8 @@ DEBUG = os.environ.get('DEBUG', 'True') != 'False'
 
 ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '*').split(',')
 
-# Admin terminal password — override via ADMIN_PASSWORD environment variable in production
-ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin123')
+# Admin terminal password. Admin login is off until ADMIN_PASSWORD is set.
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '')
 
 # AI Puzzle Generation Settings
 # Configure which AI provider to use: 'anthropic', 'openai', or 'gemini'
