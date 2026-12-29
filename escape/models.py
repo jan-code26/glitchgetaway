@@ -4,6 +4,15 @@ from django.db.models import Q
 from django.utils import timezone
 
 
+# Phone keyboards often type curly quotes, so they count as straight ones.
+STRAIGHT_QUOTES = str.maketrans({'“': '"', '”': '"', '„': '"', '‘': "'", '’': "'", '‚': "'"})
+
+
+def _normalize_answer(text):
+    """Ignore case, outer spaces and the style of quotes when comparing answers."""
+    return text.translate(STRAIGHT_QUOTES).strip().lower()
+
+
 class Room(models.Model):
     order = models.PositiveIntegerField(default=0, help_text="Display order of this room (lowest first).")
     title = models.CharField(max_length=100)
@@ -35,11 +44,11 @@ class Room(models.Model):
 
     def is_answer_correct(self, answer):
         """Return True if *answer* matches the primary or any alternate answer."""
-        answer = answer.strip().lower()
-        if answer == self.puzzle_answer.strip().lower():
+        answer = _normalize_answer(answer)
+        if answer == _normalize_answer(self.puzzle_answer):
             return True
         if self.alternate_answers:
-            alts = [a.strip().lower() for a in self.alternate_answers.split(',') if a.strip()]
+            alts = [_normalize_answer(a) for a in self.alternate_answers.split(',') if a.strip()]
             return answer in alts
         return False
 

@@ -114,6 +114,24 @@ class AlternateAnswersTests(TestCase):
         self.assertTrue(self.room.is_answer_correct("LET"))
         self.assertTrue(self.room.is_answer_correct("CONST"))
 
+    def test_curly_quotes_count_as_straight_quotes(self):
+        room = Room.objects.create(
+            order=2,
+            title="Python Room",
+            description="Python puzzle",
+            puzzle_question="Print Hello World",
+            puzzle_answer='print("Hello World")',
+            alternate_answers="print('Hello World')",
+        )
+        for answer in ("print(“Hello World”)", "print(‘Hello World’)", "print(’Hello World’)"):
+            with self.subTest(answer=answer):
+                session = self.client.session
+                session["current_room_id"] = room.id
+                session.save()
+                response = self.client.post(reverse("room"), {"answer": answer})
+                self.assertRedirects(response, reverse("success"), fetch_redirect_response=False)
+        self.assertFalse(room.is_answer_correct("print(Hello World)"))
+
     def test_room_view_alternate_answer_redirects(self):
         """Submitting an alternate answer should advance to the next room (or success)."""
         session = self.client.session
@@ -295,6 +313,30 @@ class GameSessionTests(TestCase):
         gs.refresh_from_db()
         self.assertTrue(gs.completed)
         self.assertIsNotNone(gs.finished_at)
+
+    def _finish_game(self):
+        self.client.get(reverse("home"))
+        self.client.post(reverse("room"), {"answer": "ans"})
+        return self.client.get(reverse("success"))
+
+    def test_finishing_a_game_keeps_the_player_logged_in(self):
+        user = User.objects.create_user(username="gamer", password="pw")
+        self.client.force_login(user)
+        for run in (1, 2):
+            self.assertContains(self._finish_game(), "gamer")
+            self.assertEqual(GameSession.objects.filter(user=user, completed=True).count(), run)
+
+    def test_pressing_enter_twice_on_the_last_answer_still_shows_the_result(self):
+        self.client.get(reverse("home"))
+        self.client.post(reverse("room"), {"answer": "ans"})
+        response = self.client.post(reverse("room"), {"answer": ""})
+        self.assertRedirects(response, reverse("success"))
+        self.assertEqual(GameSession.objects.get().total_attempts, 0)
+
+    def test_reloading_the_success_page_keeps_the_result(self):
+        self._finish_game()
+        self.assertContains(self.client.get(reverse("success")), "MISSION STATS")
+        self.assertEqual(GameSession.objects.count(), 1)
 
     def test_opening_the_success_page_does_not_finish_the_game(self):
         self.client.get(reverse("home"))
