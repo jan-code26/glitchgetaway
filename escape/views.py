@@ -7,6 +7,7 @@ from django.db.models import DurationField, ExpressionWrapper, F
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 import json
 
 from .models import GameSession, Room
@@ -14,6 +15,11 @@ from .services.puzzle_generation import (
     build_generation_context,
     generate_and_store_puzzles,
 )
+
+
+def _is_admin_password(value):
+    """True only if an admin password is configured and value matches it."""
+    return bool(settings.ADMIN_PASSWORD) and constant_time_compare(value, settings.ADMIN_PASSWORD)
 
 
 def _leaderboard_qs():
@@ -92,7 +98,7 @@ def room_view(request):
 
         if answer.startswith("sudo login"):
             code = answer.split()[-1]
-            if code == settings.ADMIN_PASSWORD:
+            if _is_admin_password(code):
                 request.session['is_admin'] = True
                 return redirect('admin_terminal')
             else:
@@ -204,7 +210,7 @@ def logout_view(request):
 
 def admin_terminal(request):
     if not request.session.get('is_admin'):
-        if request.method == 'POST' and request.POST.get('admin_code') == settings.ADMIN_PASSWORD:
+        if request.method == 'POST' and _is_admin_password(request.POST.get('admin_code', '')):
             request.session['is_admin'] = True
             return redirect('admin_terminal')
         else:
