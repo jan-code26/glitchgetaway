@@ -1,7 +1,7 @@
 # GlitchGetaway
 
 [![CI](https://github.com/jan-code26/glitchgetaway/actions/workflows/ci.yml/badge.svg)](https://github.com/jan-code26/glitchgetaway/actions/workflows/ci.yml)
-[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=github)](https://glitchgetaway.onrender.com/play/)
+[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=github)](https://glitchgetaway.tech/play/)
 [![GitHub Pages](https://img.shields.io/badge/GitHub-Pages-blue?style=for-the-badge&logo=github)](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)
 [![Python](https://img.shields.io/badge/python-3.8+-blue?style=for-the-badge&logo=python)](https://www.python.org)
 [![Django](https://img.shields.io/badge/django-5.2-green?style=for-the-badge&logo=django)](https://www.djangoproject.com)
@@ -10,7 +10,7 @@ An educational puzzle escape room where users solve coding and logic puzzles to 
 
 ## Try the Interactive Demo
 
-**[Play the full game](https://glitchgetaway.onrender.com/play/)** or **[try a sample puzzle](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)**. No installation required.
+**[Play the full game](https://glitchgetaway.tech/play/)** or **[try a sample puzzle](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)**. No installation required.
 
 The full game can take a moment to load if nobody has played recently.
 
