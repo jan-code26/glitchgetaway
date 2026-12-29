@@ -1,6 +1,22 @@
 @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
 
+/* The green terminal look is the default. theme.js adds light-theme when a player picks it. */
+:root {
+    --background-color: black;
+    --text-color: #00FF00;
+    --border-color: #00FF00;
+    --header-text-color: black;
+}
+
+:root.light-theme {
+    --background-color: white;
+    --text-color: black;
+    --border-color: black;
+    --header-text-color: white;
+}
+
 body.terminal {
+    box-sizing: border-box;
     background: var(--background-color);
     color: var(--text-color);
     font-family: 'Share Tech Mono', monospace;
@@ -46,16 +62,53 @@ pre {
 }
 
 .terminal-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px 8px;
     background: transparent;
-    border: none;
-    outline: none;
+    border: 1px solid var(--border-color);
     color: var(--text-color);
     font-family: 'Share Tech Mono', monospace;
     font-size: 16px;
-    width: 90%;
+}
+
+.terminal-input:focus {
+    outline: 1px solid var(--border-color);
+}
+
+.terminal-input::placeholder {
+    color: var(--text-color);
+    opacity: 0.6;
+}
+
+/* The game's answer prompt */
+.prompt-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.prompt-line .terminal-input {
+    margin-top: 0;
+}
+
+#theme-switcher {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    padding: 5px 10px;
+    background: var(--background-color);
+    border: 1px solid var(--border-color);
+    color: var(--text-color);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
 }
 
 .terminal-button {
+    display: inline-block;
     margin-top: 5px;
     padding: 8px 16px;
     background: transparent;
@@ -68,17 +121,6 @@ pre {
 .terminal-button:hover {
     background-color: var(--border-color);
     color: var(--background-color);
-}
-
-/* Blinking cursor */
-.blink-cursor {
-    font-weight: bold;
-    animation: blink-caret 1s step-start infinite;
-}
-
-@keyframes blink-caret {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
 }
 
 #terminal-history {
@@ -114,6 +156,8 @@ pre.flicker.error {
     }
 
     body.terminal {
+        flex-direction: column;
+        justify-content: flex-start;
         padding: 8px;
         font-size: 14px;
     }
@@ -146,22 +190,16 @@ pre.flicker.error {
         white-space: pre-wrap;
     }
 
-    .blink-cursor {
-        display: inline-block;
-        animation: blink-caret 1s step-start infinite;
-        font: 18px 'Share Tech Mono', monospace;
+    /* Wrapping would break the box drawn around the success message */
+    pre.ascii-box {
+        white-space: pre;
     }
 
-    @keyframes blink-caret {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0; }
-    }
-
+    /* Above the terminal, where it can't cover the header links */
     #theme-switcher {
-        font-size: 13px;
-        padding: 4px 10px;
-        top: 8px;
-        right: 8px;
+        position: static;
+        align-self: flex-end;
+        margin-bottom: 8px;
     }
 }
 
