@@ -5,7 +5,7 @@ To complete the demo landing page, you need to add a `demo.gif` file to the root
 ## How to Create the Demo GIF
 
 ### Option 1: Using a Screen Recorder
-1. Open the demo page: https://jan-code26.github.io/glitchgetaway/
+1. Open the demo page: https://jan-code26.github.io/glitchgetaway/portfolio/demo.html
 2. Use a screen recording tool like:
    - **LICEcap** (Windows/Mac) - https://www.cockos.com/licecap/
    - **Peek** (Linux) - https://github.com/phw/peek
