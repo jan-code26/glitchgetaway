@@ -25,6 +25,7 @@
             {% csrf_token %}
             <pre>> Username: <input type="text" name="username" class="terminal-input" autocomplete="off" autofocus required></pre>
             <pre>> Password: <input type="password" name="password" class="terminal-input" required></pre>
+            <pre>At least 8 characters. Common passwords and numbers alone won't work.</pre>
             <br>
             <button type="submit" class="terminal-button">[ CREATE ACCOUNT ]</button>
         </form>

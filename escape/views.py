@@ -3,6 +3,8 @@ from django.shortcuts import render, redirect
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db.models import DurationField, ExpressionWrapper, F
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
@@ -39,10 +41,7 @@ def get_progress(request):
     room_id = request.session.get('current_room_id')
     total = Room.objects.count()
     current_room = Room.objects.filter(id=room_id).first()
-    if current_room:
-        solved = Room.objects.filter(order__lt=current_room.order).count()
-    else:
-        solved = 0
+    solved = current_room.rooms_before().count() if current_room else 0
     bar = '█' * solved + '-' * (total - solved)
     return {'solved': solved, 'total': total, 'bar': bar}
 
@@ -52,20 +51,30 @@ def portfolio(request):
     return render(request, 'escape/portfolio.html')
 
 
+def _start_game(request):
+    """Put the player in the first room and start the clock. Returns None if there are no rooms."""
+    first_room = Room.objects.first()
+    if not first_room:
+        return None
+    user = request.user if request.user.is_authenticated else None
+    game_session = GameSession.objects.create(
+        user=user,
+        display_name=user.username if user else 'Anonymous',
+    )
+    request.session['current_room_id'] = first_room.id
+    request.session['attempts'] = {}
+    request.session['game_session_id'] = game_session.id
+    return first_room
+
+
+def _no_rooms_response():
+    return HttpResponse("No rooms available. Please contact administrator.", status=500)
+
+
 def home(request):
     """Redirect to the game; creates a GameSession when a fresh game starts."""
-    if 'current_room_id' not in request.session:
-        first_room = Room.objects.first()
-        if not first_room:
-            return HttpResponse("No rooms available. Please contact administrator.", status=500)
-        request.session['current_room_id'] = first_room.id
-        request.session['attempts'] = {}
-        display_name = request.user.username if request.user.is_authenticated else 'Anonymous'
-        session_obj = GameSession.objects.create(
-            user=request.user if request.user.is_authenticated else None,
-            display_name=display_name,
-        )
-        request.session['game_session_id'] = session_obj.id
+    if 'current_room_id' not in request.session and _start_game(request) is None:
+        return _no_rooms_response()
     return redirect('room')
 
 
@@ -74,14 +83,17 @@ def health_check(request):
 
 
 def room_view(request):
-    room_id = request.session.get('current_room_id')
-    room = Room.objects.filter(id=room_id).first()
-    game_session = GameSession.objects.filter(id=request.session.get('game_session_id')).first()
-
+    room = Room.objects.filter(id=request.session.get('current_room_id')).first()
     if not room:
-        request.session.flush()
-        return redirect('home')
+        # No game yet, a deleted room, or a visitor without cookies, such as a link preview.
+        # Start the game here: a redirect to home would send visitors without cookies in circles.
+        room = _start_game(request)
+        if room is None:
+            return _no_rooms_response()
+        if request.method == 'POST':
+            return redirect('room')
 
+    game_session = GameSession.objects.filter(id=request.session.get('game_session_id')).first()
     start_iso = game_session.started_at.isoformat() if game_session else ''
 
     def render_room(error=None):
@@ -126,12 +138,15 @@ def room_view(request):
         if room.is_answer_correct(answer):
             attempts.pop(str(room_id), None)
             request.session['attempts'] = attempts
-            next_room = Room.objects.filter(order__gt=room.order).first()
+            next_room = room.next_room()
             if next_room:
                 request.session['current_room_id'] = next_room.id
                 return redirect('room')
-            else:
-                return redirect('success')
+            if game_session and not game_session.completed:
+                game_session.completed = True
+                game_session.finished_at = timezone.now()
+                game_session.save(update_fields=['completed', 'finished_at'])
+            return redirect('success')
         else:
             attempts[str(room_id)] = room_attempts + 1
             request.session['attempts'] = attempts
@@ -144,18 +159,15 @@ def room_view(request):
 
 
 def success_view(request):
-    game_session_id = request.session.get('game_session_id')
-    game_session = None
-    rank = None
-    if game_session_id:
-        game_session = GameSession.objects.filter(id=game_session_id).first()
-        if game_session and not game_session.completed:
-            game_session.completed = True
-            game_session.finished_at = timezone.now()
-            game_session.save()
-        if game_session and game_session.completed:
-            current_elapsed = game_session.finished_at - game_session.started_at
-            rank = _leaderboard_qs().filter(elapsed__lt=current_elapsed).count() + 1
+    """Show the result of a finished game. Anyone who hasn't finished goes back to the game."""
+    game_session = GameSession.objects.filter(
+        id=request.session.get('game_session_id'),
+        completed=True,
+    ).first()
+    if not game_session:
+        return redirect('home')
+    elapsed = game_session.finished_at - game_session.started_at
+    rank = _leaderboard_qs().filter(elapsed__lt=elapsed).count() + 1
     request.session.flush()
     return render(request, 'escape/success.html', {'game_session': game_session, 'rank': rank})
 
@@ -179,9 +191,14 @@ def register_view(request):
         elif User.objects.filter(username=username).exists():
             error = "[[ ERROR ]] Username already taken. Choose another."
         else:
-            user = User.objects.create_user(username=username, password=password)
-            login(request, user)
-            return redirect('home')
+            try:
+                validate_password(password, user=User(username=username))
+            except ValidationError as exc:
+                error = f"[[ ERROR ]] {' '.join(exc.messages)}"
+            else:
+                user = User.objects.create_user(username=username, password=password)
+                login(request, user)
+                return redirect('home')
     return render(request, 'escape/register.html', {'error': error})
 
 
@@ -259,7 +276,7 @@ def admin_add_room(request):
 
     if request.method == 'POST':
         Room.objects.create(
-            order=int(request.POST.get('order', 0)),
+            order=int(request.POST.get('order') or Room.next_order()),
             title=request.POST['title'],
             description=request.POST['description'],
             puzzle_question=request.POST['question'],
@@ -269,7 +286,7 @@ def admin_add_room(request):
         )
         return redirect('admin_terminal')
 
-    return render(request, 'escape/admin_add_room.html')
+    return render(request, 'escape/admin_add_room.html', {'next_order': Room.next_order()})
 
 
 def admin_upload_rooms(request):
@@ -280,16 +297,17 @@ def admin_upload_rooms(request):
         raw_json = request.POST.get('room_data', '')
         try:
             data = json.loads(raw_json)
+            next_order = Room.next_order()
             new_rooms = [
                 Room(
-                    order=item.get('order', 0),
+                    order=item.get('order', next_order + position),
                     title=item['title'],
                     description=item['description'],
                     puzzle_question=item['puzzle_question'],
                     puzzle_answer=item['puzzle_answer'],
                     alternate_answers=item.get('alternate_answers', ''),
                     hint=item.get('hint', '')
-                ) for item in data
+                ) for position, item in enumerate(data)
             ]
             Room.objects.bulk_create(new_rooms)
             messages.success(request, f"Uploaded {len(new_rooms)} rooms successfully.")
