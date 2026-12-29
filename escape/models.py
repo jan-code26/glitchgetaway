@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -18,6 +19,19 @@ class Room(models.Model):
 
     class Meta:
         ordering = ['order', 'id']
+
+    @classmethod
+    def next_order(cls):
+        """Return the order number that puts a new room after all the others."""
+        return (cls.objects.aggregate(models.Max('order'))['order__max'] or 0) + 1
+
+    def rooms_before(self):
+        """Rooms played before this one. Rooms that share an order number go by id."""
+        return Room.objects.filter(Q(order__lt=self.order) | Q(order=self.order, id__lt=self.id))
+
+    def next_room(self):
+        """The room played after this one, or None if this is the last."""
+        return Room.objects.filter(Q(order__gt=self.order) | Q(order=self.order, id__gt=self.id)).first()
 
     def is_answer_correct(self, answer):
         """Return True if *answer* matches the primary or any alternate answer."""
@@ -132,13 +146,9 @@ class GeneratedPuzzle(models.Model):
                 puzzle_question=self.puzzle_question
             ).first()
         
-        # Determine the next order value
-        max_order = Room.objects.aggregate(models.Max('order'))['order__max'] or 0
-        next_order = max_order + 1
-        
         # Create the room
         room = Room.objects.create(
-            order=next_order,
+            order=Room.next_order(),
             title=self.title,
             description=self.description,
             puzzle_question=self.puzzle_question,

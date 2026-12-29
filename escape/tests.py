@@ -1,17 +1,20 @@
 from django.conf import settings
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.core.management import call_command
 
+import json
 import os
+import runpy
 from io import StringIO
 from unittest import skipIf
 from unittest.mock import patch
 
 from .models import GameSession, GeneratedPuzzle, Room
 from .services.puzzle_generation import generate_and_store_puzzles
+from glitchgetaway import settings as project_settings
 
 
 class SmokeTests(TestCase):
@@ -63,9 +66,22 @@ class SmokeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Incorrect")
 
-    def test_success_view(self):
+    def test_success_view_without_a_finished_game_goes_back_to_the_game(self):
         response = self.client.get(reverse("success"))
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
+
+    def test_visitor_without_cookies_reaches_the_first_room(self):
+        """Link previews and crawlers don't keep cookies, which used to loop them forever."""
+        response = self.client.get(reverse("home"))
+        self.client.cookies.clear()
+        response = self.client.get(response.url)
+        self.assertContains(response, "What is 1+1?")
+
+    def test_answer_sent_after_the_session_expired_starts_a_new_game(self):
+        response = self.client.post(reverse("room"), {"answer": "2"})
+        self.assertRedirects(response, reverse("room"), fetch_redirect_response=False)
+        self.assertEqual(self.client.session["current_room_id"], self.room.id)
+        self.assertEqual(GameSession.objects.get().total_attempts, 0)
 
 
 class AlternateAnswersTests(TestCase):
@@ -129,6 +145,47 @@ class RoomOrderingTests(TestCase):
         session = self.client.session
         self.assertEqual(session["current_room_id"], self.room2.id)
 
+    def _play(self):
+        """Solve every room, and return the titles in the order they were played."""
+        self.client.get(reverse("home"))
+        played = []
+        while True:
+            room = Room.objects.get(id=self.client.session["current_room_id"])
+            played.append(room.title)
+            response = self.client.post(reverse("room"), {"answer": room.puzzle_answer})
+            if response.url == reverse("success"):
+                return played
+            self.assertLessEqual(len(played), Room.objects.count(), "a room was played twice")
+
+    def test_rooms_that_share_an_order_number_are_all_played(self):
+        for title in ("Room C", "Room D"):
+            Room.objects.create(order=2, title=title, description="D",
+                                puzzle_question="Q", puzzle_answer="a")
+        self.assertEqual(self._play(), ["Room A", "Room B", "Room C", "Room D"])
+
+    def test_progress_counts_rooms_that_share_an_order_number(self):
+        last = Room.objects.create(order=2, title="Room C", description="C",
+                                   puzzle_question="Q", puzzle_answer="c")
+        session = self.client.session
+        session["current_room_id"] = last.id
+        session.save()
+        self.assertContains(self.client.get(reverse("room")), "2/3")
+
+    @override_settings(ADMIN_PASSWORD="escape42")
+    def test_uploaded_rooms_without_an_order_go_last_and_are_all_played(self):
+        self.client.post(reverse("admin_terminal"), {"admin_code": "escape42"})
+        rooms = [
+            {"title": title, "description": "D", "puzzle_question": "Q", "puzzle_answer": "a"}
+            for title in ("New 1", "New 2")
+        ]
+        self.client.post(reverse("admin_upload_rooms"), {"room_data": json.dumps(rooms)})
+        self.assertEqual(self._play(), ["Room A", "Room B", "New 1", "New 2"])
+
+    @override_settings(ADMIN_PASSWORD="escape42")
+    def test_add_room_form_suggests_the_last_position(self):
+        self.client.post(reverse("admin_terminal"), {"admin_code": "escape42"})
+        self.assertContains(self.client.get(reverse("admin_add_room")), 'name="order" class="terminal-input" value="3"')
+
 
 class UserAuthTests(TestCase):
     """Tests for user registration, login, and logout."""
@@ -147,9 +204,23 @@ class UserAuthTests(TestCase):
 
     def test_register_creates_user_and_redirects(self):
         response = self.client.post(reverse("register"),
-                                    {"username": "newplayer", "password": "secret123"})
+                                    {"username": "newplayer", "password": "escape-room-26"})
         self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
         self.assertTrue(User.objects.filter(username="newplayer").exists())
+
+    def test_register_refuses_weak_passwords(self):
+        cases = {
+            "1": "too short",
+            "password": "too common",
+            "80231964": "entirely numeric",
+            "newplayer1": "too similar to the username",
+        }
+        for password, reason in cases.items():
+            with self.subTest(password=password):
+                response = self.client.post(reverse("register"),
+                                            {"username": "newplayer", "password": password})
+                self.assertContains(response, reason)
+                self.assertFalse(User.objects.exists())
 
     def test_register_duplicate_username_shows_error(self):
         User.objects.create_user(username="taken", password="x")
@@ -225,6 +296,12 @@ class GameSessionTests(TestCase):
         self.assertTrue(gs.completed)
         self.assertIsNotNone(gs.finished_at)
 
+    def test_opening_the_success_page_does_not_finish_the_game(self):
+        self.client.get(reverse("home"))
+        self.client.get(reverse("success"))
+        self.assertFalse(GameSession.objects.get().completed)
+        self.assertContains(self.client.get(reverse("leaderboard")), "No completions yet")
+
     def test_elapsed_display_format(self):
         gs = GameSession(
             started_at=timezone.now() - timezone.timedelta(seconds=125),
@@ -295,6 +372,32 @@ class LeaderboardTests(TestCase):
         response = self.client.get(reverse("success"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "rank")
+
+
+class ProductionSettingsTests(SimpleTestCase):
+    """DEBUG decides whether the site runs with production or development settings."""
+
+    def _settings(self, debug):
+        with patch.dict(os.environ, {"DEBUG": debug}):
+            return runpy.run_path(project_settings.__file__)
+
+    def test_production_compresses_and_caches_static_files(self):
+        backend = self._settings("False")["STORAGES"]["staticfiles"]["BACKEND"]
+        self.assertEqual(backend, "whitenoise.storage.CompressedManifestStaticFilesStorage")
+
+    def test_production_only_sends_cookies_over_https(self):
+        production = self._settings("False")
+        self.assertTrue(production["SESSION_COOKIE_SECURE"])
+        self.assertTrue(production["CSRF_COOKIE_SECURE"])
+
+    def test_development_works_without_https_or_collectstatic(self):
+        development = self._settings("True")
+        self.assertFalse(development["SESSION_COOKIE_SECURE"])
+        self.assertFalse(development["CSRF_COOKIE_SECURE"])
+        self.assertEqual(
+            development["STORAGES"]["staticfiles"]["BACKEND"],
+            "django.contrib.staticfiles.storage.StaticFilesStorage",
+        )
 
 
 class PuzzleGenerationServiceTests(TestCase):

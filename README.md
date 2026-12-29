@@ -115,6 +115,8 @@ python manage.py collectstatic --noinput
 gunicorn glitchgetaway.wsgi
 ```
 
+With `DEBUG=False`, cookies are only sent over HTTPS and static files are compressed and cached. Run `collectstatic` again after changing any of them.
+
 ## How to Play
 
 1. (Optional) **Register** at `/play/register/` or **Login** at `/play/login/` to save your score
