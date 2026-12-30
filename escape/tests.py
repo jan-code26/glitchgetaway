@@ -2,6 +2,7 @@ from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.utils import timezone
 from django.core.management import call_command
 
@@ -14,7 +15,11 @@ from unittest.mock import patch
 
 from .models import GameSession, GeneratedPuzzle, Room
 from .services.puzzle_generation import generate_and_store_puzzles
+from .views import LEADERBOARD_CACHE_KEY
 from glitchgetaway import settings as project_settings
+
+# Tests use memory for the cache, so they need no Redis and never touch a real one.
+LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 
 class SmokeTests(TestCase):
@@ -272,10 +277,12 @@ class UserAuthTests(TestCase):
         self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
 
 
+@override_settings(CACHES=LOCAL_CACHE)
 class GameSessionTests(TestCase):
     """Tests for GameSession creation and finalisation."""
 
     def setUp(self):
+        cache.clear()
         self.room = Room.objects.create(order=1, title="T", description="D",
                                         puzzle_question="Q", puzzle_answer="ans")
 
@@ -358,10 +365,12 @@ class GameSessionTests(TestCase):
         self.assertEqual(gs.elapsed_display, "--:--")
 
 
+@override_settings(CACHES=LOCAL_CACHE)
 class LeaderboardTests(TestCase):
     """Tests for the leaderboard view."""
 
     def setUp(self):
+        cache.clear()
         Room.objects.create(order=1, title="R", description="D",
                             puzzle_question="Q", puzzle_answer="a")
 
@@ -414,6 +423,88 @@ class LeaderboardTests(TestCase):
         response = self.client.get(reverse("success"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "rank")
+
+
+@override_settings(CACHES=LOCAL_CACHE)
+class LeaderboardCacheTests(TestCase):
+    """The leaderboard is cached, and finishing a game clears it."""
+
+    def setUp(self):
+        cache.clear()
+        Room.objects.create(order=1, title="R", description="D",
+                            puzzle_question="Q", puzzle_answer="a")
+
+    def _finished_run(self, name):
+        now = timezone.now()
+        return GameSession.objects.create(
+            display_name=name,
+            started_at=now - timezone.timedelta(seconds=65),
+            finished_at=now,
+            total_attempts=2,
+            completed=True,
+        )
+
+    def _leaderboard(self):
+        return self.client.get(reverse("leaderboard"))
+
+    def test_first_request_fills_the_cache(self):
+        self._finished_run("alice")
+        self.assertIsNone(cache.get(LEADERBOARD_CACHE_KEY))
+        self._leaderboard()
+        self.assertEqual(
+            cache.get(LEADERBOARD_CACHE_KEY),
+            [{"display_name": "alice", "elapsed_display": "01:05", "total_attempts": 2}],
+        )
+
+    def test_second_request_is_served_from_the_cache(self):
+        self._finished_run("alice")
+        self._leaderboard()
+        self._finished_run("bob")  # straight to the database, so the cache isn't cleared
+        with self.assertNumQueries(0):
+            response = self._leaderboard()
+        self.assertContains(response, "alice")
+        self.assertNotContains(response, "bob")
+
+    def test_empty_leaderboard_is_cached(self):
+        self._leaderboard()
+        with self.assertNumQueries(0):
+            self.assertContains(self._leaderboard(), "No completions yet")
+
+    def test_cached_leaderboard_expires(self):
+        with patch.object(cache, "set", wraps=cache.set) as cache_set:
+            self._leaderboard()
+        cache_set.assert_called_once_with(LEADERBOARD_CACHE_KEY, [], 30)
+
+    def test_finishing_a_game_clears_the_cache(self):
+        self._leaderboard()
+        self.client.force_login(User.objects.create_user(username="carol", password="pw"))
+        self.client.get(reverse("home"))
+        self.client.post(reverse("room"), {"answer": "wrong"})
+        self.assertIsNotNone(cache.get(LEADERBOARD_CACHE_KEY))
+        self.client.post(reverse("room"), {"answer": "a"})
+        self.assertIsNone(cache.get(LEADERBOARD_CACHE_KEY))
+        self.assertContains(self._leaderboard(), "carol")
+
+
+class CacheSettingsTests(TestCase):
+    """REDIS_URL decides which cache the site uses."""
+
+    def _caches(self, redis_url):
+        with patch.dict(os.environ, {"REDIS_URL": redis_url}):
+            return runpy.run_path(project_settings.__file__)["CACHES"]
+
+    def test_redis_url_turns_on_redis(self):
+        default = self._caches("redis://localhost:6379/0")["default"]
+        self.assertEqual(default["BACKEND"], "django_redis.cache.RedisCache")
+        self.assertEqual(default["LOCATION"], "redis://localhost:6379/0")
+
+    def test_without_redis_url_the_cache_is_in_memory(self):
+        self.assertEqual(self._caches(""), LOCAL_CACHE)
+
+    def test_leaderboard_still_loads_when_redis_is_down(self):
+        GameSession.objects.create(display_name="alice", finished_at=timezone.now(), completed=True)
+        with override_settings(CACHES=self._caches("redis://127.0.0.1:1/0")):  # nothing listens here
+            self.assertContains(self.client.get(reverse("leaderboard")), "alice")
 
 
 class ProductionSettingsTests(SimpleTestCase):
