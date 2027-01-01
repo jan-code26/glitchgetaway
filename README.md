@@ -20,7 +20,9 @@ The full game can take a moment to load if nobody has played recently.
 glitchgetaway/          ← Django project package (settings, urls, wsgi)
 escape/                 ← Django app (models, views, templates, tests)
 escape/fixtures/        ← Sample fixture data for seeding the database
+docs/images/            ← Screenshots used in this README
 manage.py               ← Django management entry point
+docker-compose.yml      ← Redis for local development
 requirements.txt        ← Python dependencies
 portfolio/              ← GitHub Pages demo & portfolio site (not part of the Django app)
 .github/workflows/      ← CI (ci.yml) and GitHub Pages deploy (pages.yml)
@@ -33,7 +35,7 @@ portfolio/              ← GitHub Pages demo & portfolio site (not part of the 
 - **AI-Powered Puzzle Generation**: Auto-generate puzzles using Anthropic Claude, OpenAI GPT, or Google Gemini
 - **User Accounts**: Register and login to track your scores persistently
 - **Live Game Timer**: Elapsed time counter ticks in real time during gameplay
-- **Competitive Leaderboard**: Top-10 completions ranked by speed and accuracy
+- **Competitive Leaderboard**: Top-10 completions ranked by speed and accuracy, cached in Redis
 - **Dark/Light Themes**: Comfortable coding experience with theme switching
 - **Mobile Friendly**: Play anywhere, on any device
 - **Terminal-Style Interface**: Authentic developer experience with command history
@@ -94,6 +96,7 @@ portfolio/              ← GitHub Pages demo & portfolio site (not part of the 
 | `DEBUG` | `True` | Set to `False` in production |
 | `ALLOWED_HOSTS` | `*` | Comma-separated list of allowed hostnames |
 | `ADMIN_PASSWORD` | — | Game admin terminal password. Admin login is off until you set it. Use lowercase letters and numbers only, because the game lowercases what you type |
+| `REDIS_URL` | — | Redis server for the leaderboard cache, such as `redis://localhost:6379/0`. Without it, each server process caches in its own memory |
 | `AI_PROVIDER` | auto-detect | AI provider for puzzle generation: `anthropic`, `openai`, or `gemini` |
 | `ANTHROPIC_API_KEY` | — | API key for Anthropic Claude (optional, for AI puzzle generation) |
 | `OPENAI_API_KEY` | — | API key for OpenAI GPT (optional, for AI puzzle generation) |
@@ -238,15 +241,47 @@ The AI puzzle generation now includes robust error handling for response parsing
 
 If generation still fails, check the error message preview to see exactly what the AI returned.
 
+## Redis Caching
+
+**Problem:** every visit to the leaderboard sorted all finished games in the database, even when nothing had changed.
+
+**Design:**
+
+- **Cache-aside:** the page looks for `leaderboard:top10` in Redis first. If it isn't there, the page reads the top 10 from the database and caches them for 30 seconds.
+- **Cache invalidation:** finishing a game deletes the key, so a new score shows up on the next visit. Other changes, such as edits in the Django admin, show up within 30 seconds.
+- **Works without Redis:** if `REDIS_URL` isn't set, Django's in-memory cache is used. Each server process then has its own copy, so a new score can take up to 30 seconds to show everywhere.
+- **Survives a Redis outage:** if Redis stops responding, the error is logged and the page reads from the database.
+
+**Run it with Docker Compose:**
+
+```bash
+docker compose up -d redis
+export REDIS_URL=redis://localhost:6379/0   # or set it in .env
+python manage.py runserver
+```
+
+Open `http://localhost:8000/play/leaderboard/`, then look for the key:
+
+```bash
+docker compose exec redis redis-cli KEYS '*'
+```
+
+![Terminal output: the Redis container is healthy and holds the key glitchgetaway:1:leaderboard:top10, which expires in 12 seconds](docs/images/redis-leaderboard-key.png)
+
+The code is in `_top_runs()` in `escape/views.py`, and the tests are `LeaderboardCacheTests` and `CacheSettingsTests` in `escape/tests.py`.
+
 ## Running Tests
 
 ```bash
 python manage.py test escape
 ```
 
+The tests don't need Redis.
+
 ## Technologies Used
 
 - **Backend**: Django 5.2, Python 3.8+
+- **Caching**: Redis (django-redis), Docker Compose for local development
 - **Frontend**: HTML5, CSS3, JavaScript
 - **AI Integration**: Anthropic Claude, OpenAI GPT, Google Gemini (for puzzle generation)
 - **Styling**: Custom terminal-themed CSS with animations

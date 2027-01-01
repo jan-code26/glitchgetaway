@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db.models import DurationField, ExpressionWrapper, F
 from django.http import HttpResponse, JsonResponse
@@ -17,6 +18,9 @@ from .services.puzzle_generation import (
     build_generation_context,
     generate_and_store_puzzles,
 )
+
+LEADERBOARD_CACHE_KEY = 'leaderboard:top10'
+LEADERBOARD_CACHE_SECONDS = 30
 
 
 def _is_admin_password(value):
@@ -35,6 +39,22 @@ def _leaderboard_qs():
         ))
         .order_by('elapsed', 'total_attempts')
     )
+
+
+def _top_runs():
+    """The ten best runs as plain dicts, from the cache if they are there (cache-aside)."""
+    top_runs = cache.get(LEADERBOARD_CACHE_KEY)
+    if top_runs is None:  # an empty leaderboard is cached too
+        top_runs = [
+            {
+                'display_name': run.display_name,
+                'elapsed_display': run.elapsed_display,
+                'total_attempts': run.total_attempts,
+            }
+            for run in _leaderboard_qs()[:10]
+        ]
+        cache.set(LEADERBOARD_CACHE_KEY, top_runs, LEADERBOARD_CACHE_SECONDS)
+    return top_runs
 
 
 def get_progress(request):
@@ -156,6 +176,7 @@ def room_view(request):
                 game_session.completed = True
                 game_session.finished_at = timezone.now()
                 game_session.save(update_fields=['completed', 'finished_at'])
+                cache.delete(LEADERBOARD_CACHE_KEY)
             # The next visit to the game starts a new run. The player stays logged in.
             request.session.pop('current_room_id', None)
             return redirect('success')
@@ -181,8 +202,7 @@ def success_view(request):
 
 
 def leaderboard_view(request):
-    top_runs = _leaderboard_qs()[:10]
-    return render(request, 'escape/leaderboard.html', {'top_runs': top_runs})
+    return render(request, 'escape/leaderboard.html', {'top_runs': _top_runs()})
 
 
 # ── Auth views ────────────────────────────────────────────────────────────────
