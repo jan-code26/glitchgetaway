@@ -5,6 +5,7 @@ django-redis==7.0.0
 gunicorn==23.0.0
 packaging==25.0
 sqlparse==0.5.3
+strawberry-graphql==0.351.2
 whitenoise==6.9.0
 
 # AI puzzle generation

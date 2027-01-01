@@ -3,7 +3,7 @@
 [![CI](https://github.com/jan-code26/glitchgetaway/actions/workflows/ci.yml/badge.svg)](https://github.com/jan-code26/glitchgetaway/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=github)](https://glitchgetaway.tech/play/)
 [![GitHub Pages](https://img.shields.io/badge/GitHub-Pages-blue?style=for-the-badge&logo=github)](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)
-[![Python](https://img.shields.io/badge/python-3.8+-blue?style=for-the-badge&logo=python)](https://www.python.org)
+[![Python](https://img.shields.io/badge/python-3.10+-blue?style=for-the-badge&logo=python)](https://www.python.org)
 [![Django](https://img.shields.io/badge/django-5.2-green?style=for-the-badge&logo=django)](https://www.djangoproject.com)
 
 An educational puzzle escape room where users solve coding and logic puzzles to move from one glitched room to another. Learn coding while playing.
@@ -36,6 +36,7 @@ portfolio/              ← GitHub Pages demo & portfolio site (not part of the 
 - **User Accounts**: Register and login to track your scores persistently
 - **Live Game Timer**: Elapsed time counter ticks in real time during gameplay
 - **Competitive Leaderboard**: Top-10 completions ranked by speed and accuracy, cached in Redis
+- **GraphQL API**: Read rooms, the leaderboard and your own progress at `/graphql/`
 - **Dark/Light Themes**: Comfortable coding experience with theme switching
 - **Mobile Friendly**: Play anywhere, on any device
 - **Terminal-Style Interface**: Authentic developer experience with command history
@@ -241,6 +242,33 @@ The AI puzzle generation now includes robust error handling for response parsing
 
 If generation still fails, check the error message preview to see exactly what the AI returned.
 
+## GraphQL API
+
+`/graphql/` is a read-only GraphQL API, built with Strawberry. Open it in a browser to write queries in GraphiQL, or send a POST request:
+
+```bash
+curl http://localhost:8000/graphql/ \
+  -H 'Content-Type: application/json' \
+  -d '{"query": "{ leaderboard(limit: 3) { rank displayName elapsedDisplay } }"}'
+```
+
+| Query | Returns |
+|---|---|
+| `rooms` | Every room's title and description, in playing order |
+| `leaderboard(limit)` | The fastest games, up to 10 |
+| `progress` | Rooms solved and the current puzzle, for the player behind the session cookie |
+
+![GraphiQL showing a query for the player's progress and the top three games, next to its JSON result](docs/images/graphiql.png)
+
+**Design:**
+
+- **One request per screen:** a client can ask for progress and the leaderboard together, and gets only the fields it names.
+- **No spoilers:** answers and hints aren't in the schema, and only the current room's question is returned.
+- **Shared cache:** `leaderboard` uses the same cached results as the leaderboard page.
+- **Query limits:** a request can have at most 10 aliases and 1,000 tokens, so one request can't ask for the same data thousands of times.
+
+The schema is in `escape/schema.py`, and the tests are `GraphQLTests` in `escape/tests.py`.
+
 ## Redis Caching
 
 **Problem:** every visit to the leaderboard sorted all finished games in the database, even when nothing had changed.
@@ -280,7 +308,8 @@ The tests don't need Redis.
 
 ## Technologies Used
 
-- **Backend**: Django 5.2, Python 3.8+
+- **Backend**: Django 5.2, Python 3.10+
+- **API**: GraphQL (Strawberry)
 - **Caching**: Redis (django-redis), Docker Compose for local development
 - **Frontend**: HTML5, CSS3, JavaScript
 - **AI Integration**: Anthropic Claude, OpenAI GPT, Google Gemini (for puzzle generation)
