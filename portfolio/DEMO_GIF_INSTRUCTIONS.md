@@ -1,6 +1,6 @@
 # Demo GIF Instructions
 
-To complete the demo landing page, you need to add a `demo.gif` file to the root directory.
+`demo.gif`, in this folder, appears on the demo page and at the top of the README. Follow these steps to replace it.
 
 ## How to Create the Demo GIF
 
@@ -33,8 +33,5 @@ To complete the demo landing page, you need to add a `demo.gif` file to the root
 - File size: < 5MB
 - Show: Landing page → Type answer → Success message
 
-## Current Status
-The landing page is complete and functional. The demo.gif placeholder will show 
-"🎮 Gameplay demo coming soon!" until the actual GIF is added.
-
-Once you have the GIF, simply place it in the root directory as `demo.gif`.
+## If the GIF is missing
+The demo page shows "Gameplay demo coming soon" instead.

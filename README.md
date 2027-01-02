@@ -8,6 +8,8 @@
 
 An educational puzzle escape room where users solve coding and logic puzzles to move from one glitched room to another. Learn coding while playing.
 
+![Playing the first room: a wrong answer, then the right one, which opens room 2](portfolio/demo.gif)
+
 ## Try the Interactive Demo
 
 **[Play the full game](https://glitchgetaway.tech/play/)** or **[try a sample puzzle](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)**. No installation required.
