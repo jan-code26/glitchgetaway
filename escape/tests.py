@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth.models import User
 from django.core.cache import cache
@@ -14,6 +14,7 @@ from unittest import skipIf
 from unittest.mock import patch
 
 from .models import GameSession, GeneratedPuzzle, Room
+from .schema import schema
 from .services.puzzle_generation import generate_and_store_puzzles
 from .views import LEADERBOARD_CACHE_KEY
 from glitchgetaway import settings as project_settings
@@ -505,6 +506,115 @@ class CacheSettingsTests(TestCase):
         GameSession.objects.create(display_name="alice", finished_at=timezone.now(), completed=True)
         with override_settings(CACHES=self._caches("redis://127.0.0.1:1/0")):  # nothing listens here
             self.assertContains(self.client.get(reverse("leaderboard")), "alice")
+
+
+@override_settings(CACHES=LOCAL_CACHE)
+class GraphQLTests(TestCase):
+    """The read-only GraphQL API."""
+
+    def setUp(self):
+        cache.clear()
+        # Created out of order, to check that the API returns them in playing order.
+        for order, name in ((2, "Second"), (1, "First")):
+            Room.objects.create(order=order, title=name, description=f"{name} description",
+                                puzzle_question=f"{name} question", puzzle_answer=f"{name} answer",
+                                hint=f"{name} hint")
+
+    def _post(self, query, client=None, **variables):
+        response = (client or self.client).post(
+            reverse("graphql"),
+            {"query": query, "variables": variables},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def _query(self, query, **variables):
+        result = self._post(query, **variables)
+        self.assertNotIn("errors", result)
+        return result["data"]
+
+    def _finished_run(self, name, seconds):
+        now = timezone.now()
+        GameSession.objects.create(
+            display_name=name, started_at=now - timezone.timedelta(seconds=seconds),
+            finished_at=now, total_attempts=2, completed=True,
+        )
+
+    def test_rooms_come_in_playing_order(self):
+        rooms = self._query("{ rooms { title description } }")["rooms"]
+        self.assertEqual(rooms, [
+            {"title": "First", "description": "First description"},
+            {"title": "Second", "description": "Second description"},
+        ])
+
+    def test_answers_hints_and_other_questions_are_not_in_the_schema(self):
+        self.assertNotIn("answer", schema.as_str().lower())
+        self.assertNotIn("hint:", schema.as_str().lower())
+        for field in ("question", "puzzleAnswer", "hint"):
+            result = self._post("{ rooms { %s } }" % field)
+            self.assertIn("Cannot query field", result["errors"][0]["message"])
+
+    def test_leaderboard_is_ranked_and_limited(self):
+        self._finished_run("slow", 300)
+        self._finished_run("fast", 65)
+        query = """query Top($limit: Int!) {
+            leaderboard(limit: $limit) { rank displayName elapsedDisplay wrongGuesses }
+        }"""
+        self.assertEqual(self._query(query, limit=1)["leaderboard"], [
+            {"rank": 1, "displayName": "fast", "elapsedDisplay": "01:05", "wrongGuesses": 2},
+        ])
+        names = [run["displayName"] for run in self._query(query, limit=10)["leaderboard"]]
+        self.assertEqual(names, ["fast", "slow"])
+
+    def test_leaderboard_uses_the_cache(self):
+        self._query("{ leaderboard { rank } }")
+        with self.assertNumQueries(0):
+            self._query("{ leaderboard { rank } }")
+
+    def test_leaderboard_limit_is_checked(self):
+        for limit in (0, 11, -1):
+            result = self._post("{ leaderboard(limit: %d) { rank } }" % limit)
+            self.assertEqual(result["errors"][0]["message"], "limit must be between 1 and 10.")
+
+    PROGRESS = "{ progress { solved total completed currentRoom { title question } } }"
+
+    def test_progress_is_null_before_a_game(self):
+        self.assertIsNone(self._query(self.PROGRESS)["progress"])
+
+    def test_progress_follows_the_game(self):
+        self.client.get(reverse("home"))
+        self.assertEqual(self._query(self.PROGRESS)["progress"], {
+            "solved": 0, "total": 2, "completed": False,
+            "currentRoom": {"title": "First", "question": "First question"},
+        })
+        self.client.post(reverse("room"), {"answer": "first answer"})
+        progress = self._query(self.PROGRESS)["progress"]
+        self.assertEqual((progress["solved"], progress["currentRoom"]["title"]), (1, "Second"))
+        self.client.post(reverse("room"), {"answer": "second answer"})
+        self.assertEqual(self._query(self.PROGRESS)["progress"], {
+            "solved": 2, "total": 2, "completed": True, "currentRoom": None,
+        })
+
+    def test_progress_belongs_to_one_player(self):
+        self.client.get(reverse("home"))
+        self.assertIsNone(self._post(self.PROGRESS, client=Client())["data"]["progress"])
+
+    def test_queries_work_without_a_csrf_token(self):
+        result = self._post("{ rooms { title } }", client=Client(enforce_csrf_checks=True))
+        self.assertEqual(len(result["data"]["rooms"]), 2)
+
+    def test_api_is_read_only(self):
+        self.assertIsNone(schema.get_type_by_name("Mutation"))
+
+    def test_repeating_a_field_many_times_is_refused(self):
+        aliases = " ".join(f"r{i}: rooms {{ id }}" for i in range(11))
+        with self.assertNumQueries(0):
+            self.assertIn("errors", self._post("{ %s }" % aliases))
+
+    def test_graphiql_opens_in_a_browser(self):
+        response = self.client.get(reverse("graphql"), headers={"accept": "text/html"})
+        self.assertContains(response, "GraphiQL")
 
 
 class ProductionSettingsTests(SimpleTestCase):

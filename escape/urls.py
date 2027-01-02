@@ -1,5 +1,9 @@
 from django.urls import path
+from django.views.decorators.csrf import csrf_exempt
+from strawberry.django.views import GraphQLView
+
 from . import views
+from .schema import schema
 
 urlpatterns = [
     path('', views.portfolio, name='portfolio'),  # Portfolio homepage
@@ -14,5 +18,8 @@ urlpatterns = [
     path('play/admin-add-room/', views.admin_add_room, name='admin_add_room'),
     path('play/admin-upload-rooms/', views.admin_upload_rooms, name='admin_upload_rooms'),
     path('play/admin-generate-puzzles/', views.admin_generate_puzzles, name='admin_generate_puzzles'),
+    # The API only reads data, so other clients may post queries without a CSRF token.
+    # Remove csrf_exempt before adding any mutations.
+    path('graphql/', csrf_exempt(GraphQLView.as_view(schema=schema)), name='graphql'),
     path('healthz/', views.health_check, name='health_check'),  # Health check endpoint
 ]
