@@ -1,0 +1,55 @@
+/* The guide uses the game's terminal look, with softer text and more space for reading. */
+:root { --prose-color: #b9e8b9; }
+:root.light-theme { --prose-color: #222; }
+
+.guide {
+    padding: 10px 16px 24px;
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--prose-color);
+}
+
+.guide h1,
+.guide h2,
+.guide h3,
+.guide strong,
+.guide dt { color: var(--text-color); }
+
+.guide h1 { font-size: 26px; line-height: 1.25; margin: 12px 0; }
+.guide h2 { font-size: 21px; margin: 44px 0 12px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.guide h3 { font-size: 17px; margin: 28px 0 6px; }
+.guide a { color: var(--text-color); }
+.guide li { margin: 4px 0; }
+.guide section { scroll-margin-top: 10px; }
+
+.guide code { color: var(--text-color); font-family: inherit; font-size: inherit; overflow-wrap: anywhere; }
+.guide pre {
+    margin: 12px 0;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.5;
+    white-space: pre;
+    overflow-x: auto;
+}
+.guide pre code { overflow-wrap: normal; }
+
+.guide-date { font-size: 14px; margin: 0 0 6px; }
+
+.guide dt { margin-top: 14px; }
+.guide dd { margin: 0; }
+
+/* How a request travels through the site */
+.flow { display: flex; align-items: stretch; gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
+.flow li { flex: 1; margin: 0; padding: 10px; border: 1px solid var(--border-color); font-size: 14px; line-height: 1.45; }
+.flow li strong { display: block; font-size: 16px; }
+.flow li + li { position: relative; margin-left: 16px; }
+.flow li + li::before { content: '→'; position: absolute; left: -23px; top: 50%; transform: translateY(-50%); color: var(--text-color); }
+
+@media screen and (max-width: 768px) {
+    .guide { padding: 6px 8px 20px; }
+    .flow { flex-direction: column; }
+    .flow li + li { margin: 16px 0 0; }
+    .flow li + li::before { content: '↓'; left: 50%; top: -14px; transform: translate(-50%, -50%); }
+}

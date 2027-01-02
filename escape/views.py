@@ -71,6 +71,11 @@ def portfolio(request):
     return render(request, 'escape/portfolio.html')
 
 
+def guide(request):
+    """How to play, how the project was built, and what's planned."""
+    return render(request, 'escape/guide.html')
+
+
 def _start_game(request):
     """Put the player in the first room and start the clock. Returns None if there are no rooms."""
     first_room = Room.objects.first()

@@ -14,6 +14,8 @@ An educational puzzle escape room where users solve coding and logic puzzles to 
 
 **[Play the full game](https://glitchgetaway.tech/play/)** or **[try a sample puzzle](https://jan-code26.github.io/glitchgetaway/portfolio/demo.html)**. No installation required.
 
+**[Read the guide](https://glitchgetaway.tech/guide/)** to see how to play, how the project was built step by step, and what's planned next.
+
 The full game can take a moment to load if nobody has played recently.
 
 ## Repository Layout
