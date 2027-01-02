@@ -7,6 +7,7 @@ from .schema import schema
 
 urlpatterns = [
     path('', views.portfolio, name='portfolio'),  # Portfolio homepage
+    path('guide/', views.guide, name='guide'),  # How to play and how it was built
     path('play/', views.home, name='home'),  # Game entry point - redirects to play/room/
     path('play/room/', views.room_view, name='room'),  # Active game room
     path('play/success/', views.success_view, name='success'),  # Game completion

@@ -45,6 +45,19 @@ class SmokeTests(TestCase):
         response = self.client.get(reverse("portfolio"))
         self.assertEqual(response.status_code, 200)
 
+    def test_guide_page(self):
+        """The guide opens without starting a game, and has every section its contents list."""
+        response = self.client.get(reverse("guide"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(GameSession.objects.count(), 0)
+        for section in ("play", "request", "build", "run", "api", "next"):
+            self.assertContains(response, f'href="#{section}"', count=1)
+            self.assertContains(response, f'<section id="{section}">', count=1)
+
+    def test_pages_link_to_the_guide(self):
+        for page in ("portfolio", "room"):
+            self.assertContains(self.client.get(reverse(page)), f'href="{reverse("guide")}"')
+
     def test_home_redirects_to_room(self):
         response = self.client.get(reverse("home"))
         self.assertRedirects(response, reverse("room"), fetch_redirect_response=False)

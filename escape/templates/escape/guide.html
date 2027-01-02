@@ -1,0 +1,174 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>How GlitchGetaway works and how it was built</title>
+    <meta name="description" content="How to play GlitchGetaway, how the Django app was built step by step, how to run it yourself, and what's planned next.">
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <link rel="stylesheet" href="{% static 'guide.css' %}">
+    <script src="{% static 'theme.js' %}"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body class="terminal">
+<button type="button" id="theme-switcher">Switch Theme</button>
+
+<div class="terminal-screen">
+    <div class="terminal-header">
+        <p>GlitchGetaway &mdash; Guide
+            &nbsp;|&nbsp; <a href="{% url 'home' %}" class="header-link">play</a>
+            &nbsp;|&nbsp; <a href="{% url 'leaderboard' %}" class="header-link">leaderboard</a>
+        </p>
+    </div>
+    <main class="guide">
+        <h1>How GlitchGetaway works and how it was built</h1>
+        <p>GlitchGetaway is an escape room for learning to code. Each room is a coding or logic puzzle, and solving it opens the next one. This page covers how to play, how the site was built step by step, and what's coming next.</p>
+
+        <nav aria-label="On this page">
+            <ol>
+                <li><a href="#play">How to play</a></li>
+                <li><a href="#request">What happens when you answer</a></li>
+                <li><a href="#build">How it was built, step by step</a></li>
+                <li><a href="#run">Run it on your own computer</a></li>
+                <li><a href="#api">Use the API</a></li>
+                <li><a href="#next">What's coming next</a></li>
+            </ol>
+        </nav>
+
+        <section id="play">
+            <h2>1. How to play</h2>
+            <ol>
+                <li><a href="{% url 'home' %}">Start a game</a>. You don't need an account, but if you <a href="{% url 'register' %}">register</a> first, your name appears on the leaderboard.</li>
+                <li>Read the puzzle, type your answer and press Enter. Capital letters don't matter.</li>
+                <li>Solve every room to escape. Your time and wrong guesses decide your place on the <a href="{% url 'leaderboard' %}">leaderboard</a>.</li>
+            </ol>
+            <p>The clock keeps running until the last room is solved, even while you read this page.</p>
+            <p>You can also type these commands instead of an answer:</p>
+            <dl>
+                <dt><code>hint</code></dt><dd>Shows a hint, once you've guessed wrong three times in that room.</dd>
+                <dt><code>leaderboard</code></dt><dd>Opens the ten fastest games.</dd>
+                <dt><code>clear</code></dt><dd>Removes the last message.</dd>
+                <dt><code>help</code></dt><dd>Lists the commands.</dd>
+            </dl>
+            <p>The up and down arrow keys bring back what you typed before, as in a real terminal.</p>
+        </section>
+
+        <section id="request">
+            <h2>2. What happens when you answer</h2>
+            <ol class="flow">
+                <li><strong>Browser</strong>Sends your answer, with a cookie that says which game is yours.</li>
+                <li><strong>Django</strong>Finds your room and checks the answer.</li>
+                <li><strong>Database</strong>Saves wrong guesses and your finish time.</li>
+                <li><strong>Cache</strong>Forgets the old leaderboard when you finish.</li>
+            </ol>
+            <p>The answer is checked on the server and never sent to the browser, so you can't find it in the page source.</p>
+        </section>
+
+        <section id="build">
+            <h2>3. How it was built, step by step</h2>
+            <p>The code is <a href="https://github.com/jan-code26/glitchgetaway">on GitHub</a>. These are the main steps, in the order they happened.</p>
+
+            <h3>Step 1: A room is a row in the database</h3>
+            <p class="guide-date">April 2025</p>
+            <p>The first version was a small Django app. A <code>Room</code> holds a question, its answer and a hint, so adding a puzzle means adding data, not code. Rooms later got a playing order and other accepted answers. Checking an answer is still only a few lines:</p>
+            <pre tabindex="0"><code>def is_answer_correct(self, answer):
+    answer = _normalize_answer(answer)
+    if answer == _normalize_answer(self.puzzle_answer):
+        return True
+    if self.alternate_answers:
+        alts = [_normalize_answer(a)
+                for a in self.alternate_answers.split(',') if a.strip()]
+        return answer in alts
+    return False</code></pre>
+            <p><code>_normalize_answer</code> ignores capital letters, outer spaces and curly quotes, which phone keyboards like to add.</p>
+
+            <h3>Step 2: Make a terminal that works on phones</h3>
+            <p class="guide-date">May 2025</p>
+            <p>The prompt first only looked like a terminal: the page caught each key press and drew the text itself. Phones didn't open their keyboard for it. The fix was a real text field, styled to look like a prompt.</p>
+            <p><strong>Lesson:</strong> start from the browser's own controls and change how they look.</p>
+
+            <h3>Step 3: Accounts, a timer and a leaderboard</h3>
+            <p class="guide-date">March 2026</p>
+            <p>A <code>GameSession</code> records when a game starts and ends, and how many guesses were wrong. The database works out each time and sorts the games, so Django only loads the ten it shows:</p>
+            <pre tabindex="0"><code>GameSession.objects
+    .filter(completed=True)
+    .annotate(elapsed=ExpressionWrapper(
+        F('finished_at') - F('started_at'),
+        output_field=DurationField(),
+    ))
+    .order_by('elapsed', 'total_attempts')</code></pre>
+
+            <h3>Step 4: Tests that run on every change</h3>
+            <p class="guide-date">March 2026</p>
+            <p>The tests play the game the way a browser does: start, answer, finish, check the result. GitHub Actions runs them on every pull request.</p>
+
+            <h3>Step 5: New puzzles from AI</h3>
+            <p class="guide-date">March 2026</p>
+            <p>An admin picks a topic, and an AI service writes puzzles for it. Three services are supported, and each one sits behind the same small class, so the rest of the code doesn't care which is used. Models don't always reply in the format you ask for, so each puzzle is checked before it's saved.</p>
+            <p>From the command line, new puzzles wait for a person to approve them. From the admin page they go live at once, so that form asks the admin to confirm first.</p>
+
+            <h3>Step 6: Cache the leaderboard with Redis</h3>
+            <p class="guide-date">December 2026</p>
+            <p>Every visit to the leaderboard sorted all finished games again. Now the top ten can be kept in Redis for 30 seconds, and finishing a game clears them, so a new score shows up right away:</p>
+            <pre tabindex="0"><code>top_runs = cache.get(LEADERBOARD_CACHE_KEY)
+if top_runs is None:  # an empty leaderboard is cached too
+    top_runs = [...]  # read the ten fastest games from the database
+    cache.set(LEADERBOARD_CACHE_KEY, top_runs, LEADERBOARD_CACHE_SECONDS)
+return top_runs</code></pre>
+            <p>If Redis stops working, the page reads from the database instead. Without Redis, the site caches in its own memory.</p>
+            <p><strong>Lesson:</strong> a cache should make a page faster, and never be the reason it breaks.</p>
+
+            <h3>Step 7: A GraphQL API</h3>
+            <p class="guide-date">January 2027</p>
+            <p>Other apps can now read the rooms, the leaderboard and a player's progress in one request. The main decision was what to leave out: answers and hints aren't in the API at all, and it only shows the question of the room you're in.</p>
+
+            <h3>Step 8: Docker and Kubernetes</h3>
+            <p class="guide-date">January 2027</p>
+            <p>A Dockerfile packs the app into an image, and Kubernetes files describe how to run it next to Redis. Every pull request deploys both to a small test cluster and checks that the site responds.</p>
+            <p><strong>Limit:</strong> the app runs as one copy, because its SQLite database is a single file. Running more copies needs a database server first.</p>
+        </section>
+
+        <section id="run">
+            <h2>4. Run it on your own computer</h2>
+            <p>You need Git and Python 3.10 or later.</p>
+            <pre tabindex="0"><code>git clone https://github.com/jan-code26/glitchgetaway.git
+cd glitchgetaway
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py loaddata escape_rooms.json
+python manage.py runserver</code></pre>
+            <p>Then open <code>http://localhost:8000/play/</code>. To check that everything works, run <code>python manage.py test escape</code>.</p>
+            <p>The <a href="https://github.com/jan-code26/glitchgetaway#readme">README</a> explains how to add Redis, run it on Kubernetes, and add your own puzzles.</p>
+        </section>
+
+        <section id="api">
+            <h2>5. Use the API</h2>
+            <p>Open <a href="{% url 'graphql' %}">the API page</a> to write queries in your browser. This one asks for the three fastest games:</p>
+            <pre tabindex="0"><code>{
+  leaderboard(limit: 3) {
+    rank
+    displayName
+    elapsedDisplay
+  }
+}</code></pre>
+            <p>Ask for <code>progress</code> while you're in a game to see how many rooms you've solved. The API can only read data, so you can't break anything by trying it.</p>
+        </section>
+
+        <section id="next">
+            <h2>6. What's coming next</h2>
+            <p>These are planned and not built yet. The order may change.</p>
+            <dl>
+                <dt>Daily challenge</dt><dd>A new puzzle every day, with an explanation of the answer.</dd>
+                <dt>Phone app</dt><dd>A small Flutter app for the puzzle of the day.</dd>
+                <dt>Separate puzzle service</dt><dd>Puzzle generation moves out of the main app into its own service.</dd>
+            </dl>
+            <p>Found a bug or have an idea? <a href="https://github.com/jan-code26/glitchgetaway/issues">Open an issue on GitHub</a>.</p>
+        </section>
+
+        <p><a href="{% url 'home' %}" class="terminal-button" style="text-decoration: none;">Start Mission</a></p>
+    </main>
+</div>
+</body>
+</html>
