@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+venv
+.env
+*.sqlite3
+__pycache__
+staticfiles
+docs
+k8s
+portfolio
+Dockerfile
+docker-compose.yml

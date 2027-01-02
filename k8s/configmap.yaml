@@ -1,0 +1,10 @@
+# Settings that aren't secret. SECRET_KEY and ADMIN_PASSWORD come from the Secret
+# "glitchgetaway-secrets", which you create with kubectl so that it never gets committed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: glitchgetaway-config
+data:
+  DEBUG: "False"
+  ALLOWED_HOSTS: "localhost,127.0.0.1,glitchgetaway"
+  REDIS_URL: "redis://redis:6379/0"

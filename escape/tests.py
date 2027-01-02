@@ -507,6 +507,20 @@ class CacheSettingsTests(TestCase):
             self.assertContains(self.client.get(reverse("leaderboard")), "alice")
 
 
+class DatabaseSettingsTests(SimpleTestCase):
+    """DATABASE_PATH lets a container keep the database on a volume."""
+
+    def _database_name(self, path):
+        with patch.dict(os.environ, {"DATABASE_PATH": path}):
+            return str(runpy.run_path(project_settings.__file__)["DATABASES"]["default"]["NAME"])
+
+    def test_database_path_moves_the_database(self):
+        self.assertEqual(self._database_name("/data/db.sqlite3"), "/data/db.sqlite3")
+
+    def test_database_is_in_the_project_folder_by_default(self):
+        self.assertEqual(self._database_name(""), str(settings.BASE_DIR / "db.sqlite3"))
+
+
 class ProductionSettingsTests(SimpleTestCase):
     """DEBUG decides whether the site runs with production or development settings."""
 
