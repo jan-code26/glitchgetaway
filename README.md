@@ -23,6 +23,8 @@ escape/fixtures/        ← Sample fixture data for seeding the database
 docs/images/            ← Screenshots used in this README
 manage.py               ← Django management entry point
 docker-compose.yml      ← Redis for local development
+Dockerfile              ← Production image (Gunicorn)
+k8s/                    ← Kubernetes manifests
 requirements.txt        ← Python dependencies
 portfolio/              ← GitHub Pages demo & portfolio site (not part of the Django app)
 .github/workflows/      ← CI (ci.yml) and GitHub Pages deploy (pages.yml)
@@ -97,6 +99,7 @@ portfolio/              ← GitHub Pages demo & portfolio site (not part of the 
 | `DEBUG` | `True` | Set to `False` in production |
 | `ALLOWED_HOSTS` | `*` | Comma-separated list of allowed hostnames |
 | `ADMIN_PASSWORD` | — | Game admin terminal password. Admin login is off until you set it. Use lowercase letters and numbers only, because the game lowercases what you type |
+| `DATABASE_PATH` | `db.sqlite3` in the project folder | Where to keep the SQLite database |
 | `REDIS_URL` | — | Redis server for the leaderboard cache, such as `redis://localhost:6379/0`. Without it, each server process caches in its own memory |
 | `AI_PROVIDER` | auto-detect | AI provider for puzzle generation: `anthropic`, `openai`, or `gemini` |
 | `ANTHROPIC_API_KEY` | — | API key for Anthropic Claude (optional, for AI puzzle generation) |
@@ -120,6 +123,42 @@ gunicorn glitchgetaway.wsgi
 ```
 
 With `DEBUG=False`, cookies are only sent over HTTPS and static files are compressed and cached. Run `collectstatic` again after changing any of them.
+
+### Docker and Kubernetes
+
+The `Dockerfile` builds a production image that runs Gunicorn as a non-root user. The manifests in `k8s/` run it on Kubernetes together with Redis. To try it on your own computer, install [Docker](https://docs.docker.com/get-docker/), [kind](https://kind.sigs.k8s.io/) and kubectl, then:
+
+```bash
+# Build the image and load it into a local cluster
+docker build -t glitchgetaway:local .
+kind create cluster
+kind load docker-image glitchgetaway:local
+
+# Create the secrets, then deploy everything
+kubectl apply -f k8s/namespace.yaml
+kubectl -n glitchgetaway create secret generic glitchgetaway-secrets \
+  --from-literal=SECRET_KEY="$(openssl rand -hex 32)" \
+  --from-literal=ADMIN_PASSWORD=yourpassword
+kubectl apply -k k8s
+kubectl -n glitchgetaway rollout status deployment/glitchgetaway
+
+# Play at http://localhost:8080/play/
+kubectl -n glitchgetaway port-forward service/glitchgetaway 8080:80
+```
+
+![Terminal output: the glitchgetaway and redis pods are running, with their services and a bound 1 GiB volume](docs/images/kubernetes-pods.png)
+
+| Resource | What it does |
+|---|---|
+| Deployments | Run the web app and Redis, with health probes, memory limits and read-only file systems |
+| Init container | Runs database migrations before the web app starts |
+| Services | Give the web app and Redis fixed names inside the cluster |
+| ConfigMap and Secret | Keep settings and passwords out of the image. The Secret is created with `kubectl`, so it's never committed |
+| PersistentVolumeClaim | Keeps the SQLite database when a pod is replaced |
+
+**Limit:** the web app runs as a single pod, because SQLite is one file on one volume. An update therefore means a few seconds of downtime. Running more pods needs a database server such as PostgreSQL first.
+
+CI deploys the manifests to a kind cluster on every pull request, then checks that the site responds and that the leaderboard is cached in Redis.
 
 ## How to Play
 
@@ -314,7 +353,7 @@ The tests don't need Redis.
 - **Frontend**: HTML5, CSS3, JavaScript
 - **AI Integration**: Anthropic Claude, OpenAI GPT, Google Gemini (for puzzle generation)
 - **Styling**: Custom terminal-themed CSS with animations
-- **Deployment**: GitHub Pages (demo), Gunicorn + WhiteNoise (full app)
+- **Deployment**: GitHub Pages (demo), Gunicorn + WhiteNoise (full app), Docker and Kubernetes manifests
 
 ## Contributing
 

@@ -28,3 +28,42 @@ jobs:
 
       - name: Run tests
         run: python manage.py test escape
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NAMESPACE: glitchgetaway
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t glitchgetaway:local .
+
+      - name: Start a local cluster
+        run: |
+          kind create cluster --wait 90s
+          kind load docker-image glitchgetaway:local
+
+      - name: Deploy
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl -n "$NAMESPACE" create secret generic glitchgetaway-secrets \
+            --from-literal=SECRET_KEY="$(openssl rand -hex 32)"
+          kubectl apply -k k8s
+          kubectl -n "$NAMESPACE" rollout status deployment/redis --timeout=90s
+          kubectl -n "$NAMESPACE" rollout status deployment/glitchgetaway --timeout=90s
+
+      - name: Check that the site works and uses Redis
+        run: |
+          kubectl -n "$NAMESPACE" port-forward service/glitchgetaway 8080:80 &
+          curl --fail --silent --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8080/healthz/
+          curl --fail --silent --output /dev/null http://localhost:8080/play/leaderboard/
+          kubectl -n "$NAMESPACE" exec deployment/redis -- redis-cli KEYS '*' | grep leaderboard:top10
+
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl -n "$NAMESPACE" get pods,events
+          kubectl -n "$NAMESPACE" logs deployment/glitchgetaway --all-containers --tail=50
